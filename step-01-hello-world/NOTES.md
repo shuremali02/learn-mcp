@@ -1,5 +1,19 @@
 Live MCP URL: https://learn-mcp-step-01.shurem.workers.dev/mcp
 
+## Submission checklist
+
+- [x] Your fork is synced with the bootcamp repo
+- [x] All code for this step is in `step-01-hello-world/` and pushed to your fork
+- [x] No secrets are committed (`.dev.vars.example` only)
+- [x] The server is deployed to your own Cloudflare account and the `/mcp` URL works
+- [x] It works in claude.ai or Claude Desktop
+- [x] It works in ChatGPT (custom MCP server)
+- [x] Screenshots are committed in this step's folder as `claude.png` and `chatgpt.png`
+- [x] NOTES.md starts with this step's live `/mcp` URL
+- [x] Reflection: `NOTES.md` ends with three lines in my own words
+- [ ] Tagged `step-01-done-v2` and pushed
+- [ ] Submitted through the form
+
 # Step 01 Notes: Hello World
 
 Name: Shurem
