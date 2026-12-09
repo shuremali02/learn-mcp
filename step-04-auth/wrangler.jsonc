@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-04",
+  "main": "src/index.ts",
+  // Today's date in UTC when the step was created. No nodejs_compat flag:
+  // Node.js compatibility is on by default from 2026-08-04.
+  "compatibility_date": "2026-12-07",
+  "observability": { "enabled": true },
+  // Better Auth imports "zod/v4" while our code and the MCP SDK import "zod".
+  // Bundled separately, the two copies break each other at startup
+  // ("ZodLazy is not a constructor"), so make both names one module.
+  "alias": { "zod/v4": "zod" },
+  // The notes live here, not in the Worker's memory, so every copy of the
+  // Worker sees them. This step's own namespace, created with:
+  //   npx wrangler kv namespace create learn-mcp-step-04-notes
+  "kv_namespaces": [{ "binding": "NOTES", "id": "d7013c06d5ab498791d35e7fcbfd8620" }],
+  // Better Auth's database: users, sessions, OAuth clients, tokens, companies
+  // and members. Auth data only; business data goes to Neon from step 5.
+  // Created with:
+  //   npx wrangler d1 create learn-mcp-step-04-auth
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-04-auth",
+      "database_id": "ee3c81fd-1a3a-4209-9a45-f8ee69be5baa",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Not secret: the public address Better Auth puts in its metadata and tokens.
+  // Local runs override it in .dev.vars (http://localhost:8787).
+  "vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-04.shurem.workers.dev" }
+}
