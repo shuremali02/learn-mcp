@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-05",
+  "main": "src/index.ts",
+  // Today's date in UTC when the step was created. No nodejs_compat flag:
+  // Node.js compatibility is on by default from 2026-08-04, and the pg driver
+  // relies on it.
+  "compatibility_date": "2026-12-09",
+  "observability": { "enabled": true },
+  // Better Auth imports "zod/v4" while our code and the MCP SDK import "zod".
+  // Bundled separately, the two copies break each other at startup
+  // ("ZodLazy is not a constructor"), so make both names one module.
+  "alias": { "zod/v4": "zod" },
+  // Better Auth's database: users, sessions, OAuth clients, tokens, companies
+  // and members. Auth data only; the business data lives in Neon.
+  // Created with:
+  //   npx wrangler d1 create learn-mcp-step-05-auth
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-05-auth",
+      "database_id": "e03fd67e-d3ab-42fb-a445-6f6de74ffa19",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Not secret: the public address Better Auth puts in its metadata and tokens.
+  // Local runs override it in .dev.vars (http://localhost:8787).
+  // The Neon connection string is a secret (DATABASE_URL), never a var:
+  //   npx wrangler secret put DATABASE_URL
+  "vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-05.shurem.workers.dev" }
+}

@@ -1,0 +1,13 @@
+# Copy to .dev.vars for `npm run dev`, the migration scripts and the tests
+# (it is git-ignored). Never commit real values.
+# Generate a secret with: openssl rand -base64 32
+BETTER_AUTH_SECRET=replace-with-at-least-32-random-characters
+# Local runs use localhost; the deployed URL is set in wrangler.jsonc.
+BETTER_AUTH_URL=http://localhost:8787
+# Neon connection strings (Neon console > your branch > Connect), with
+# connection pooling OFF: migrations need a direct connection.
+# The step-05-dev branch, for npm run dev and for trying migrations:
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=verify-full
+# The step-05-test branch. The tests WIPE and rebuild it on every run, so it
+# must never be a branch you care about:
+TEST_DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=verify-full
