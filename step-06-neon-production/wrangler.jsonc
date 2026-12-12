@@ -1,0 +1,45 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-06",
+  "main": "src/index.ts",
+  // Today's date in UTC when the step was created. No nodejs_compat flag:
+  // Node.js compatibility is on by default from 2026-08-04, and the pg driver
+  // relies on it.
+  "compatibility_date": "2026-12-10",
+  "observability": { "enabled": true },
+  // Better Auth imports "zod/v4" while our code and the MCP SDK import "zod".
+  // Bundled separately, the two copies break each other at startup
+  // ("ZodLazy is not a constructor"), so make both names one module.
+  "alias": { "zod/v4": "zod" },
+  // Better Auth's database: users, sessions, OAuth clients, tokens, companies
+  // and members. Auth data only; the business data lives in Neon.
+  // Created with:
+  //   npx wrangler d1 create learn-mcp-step-06-auth
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-06-auth",
+      "database_id": "0f5435f0-8a34-4718-ac92-0ac68d3a26b0",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Neon, through Hyperdrive: a pool of connections to the step-06 branch,
+  // logged in as the connector role (stockroom_app). The Worker holds no
+  // connection string. Created by `npm run neon:connector -- prod`, which runs:
+  //   npx wrangler hyperdrive create learn-mcp-step-06 --connection-string="..." --caching-disabled
+  // Query caching is OFF: the cache keys on the query text, not on the
+  // company set in the transaction, so it could hand one company another
+  // company's rows (book lesson 19.9).
+  // Locally (npm run dev, the tests) Hyperdrive connects straight to the dev
+  // or test branch, from CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE
+  // in .env (git-ignored), never from this file.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "a3b823bce19a4fac91ee7802c36673f2"
+    }
+  ],
+  // Not secret: the public address Better Auth puts in its metadata and tokens.
+  // Local runs override it in .dev.vars (http://localhost:8787).
+  "vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-06.shurem.workers.dev" }
+}
