@@ -1,0 +1,28 @@
+# Runs on every push that touches Step 08: type-checks the code and asks the 13
+# retrieval questions with the test embedder. It fails if a right rule is no
+# longer in the top three, or an off-topic question no longer abstains.
+# It needs no secrets: no Neon, no Cloudflare login, no API token.
+name: Step 08 retrieval
+on:
+  push:
+    paths: ["step-08-semantic-search-pgvector/**", ".github/workflows/step-08-retrieval.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  retrieval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: step-08-semantic-search-pgvector
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run eval:retrieval
+        env:
+          EMBEDDER: test

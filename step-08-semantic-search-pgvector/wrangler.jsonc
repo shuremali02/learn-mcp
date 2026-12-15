@@ -1,0 +1,60 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-08",
+  "main": "src/index.ts",
+  // Today's date in UTC when the step was created. No nodejs_compat flag:
+  // Node.js compatibility is on by default from 2026-08-04, and the pg driver
+  // relies on it.
+  "compatibility_date": "2026-12-12",
+  "observability": { "enabled": true },
+  // Better Auth imports "zod/v4" while our code and the MCP SDK import "zod".
+  // Bundled separately, the two copies break each other at startup
+  // ("ZodLazy is not a constructor"), so make both names one module.
+  "alias": { "zod/v4": "zod" },
+  // Better Auth's database: users, sessions, OAuth clients, tokens, companies
+  // and members. Auth data only; the business data lives in Neon.
+  // Created with:
+  //   npx wrangler d1 create learn-mcp-step-08-auth
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-08-auth",
+      "database_id": "2b782b31-64ca-4982-8ad1-ca0b77869537",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Company settings, cached under org:<companyId>:settings (tenant.ts builds
+  // the key). Neon holds the real values; this is only a copy.
+  // Created with:
+  //   npx wrangler kv namespace create learn-mcp-step-08-config
+  "kv_namespaces": [{ "binding": "CONFIG", "id": "f6f43178e7bf4f3586cf9ec926fec856" }],
+  // Neon, through Hyperdrive: one pool of connections per tenant database, each
+  // logged in as the connector role (stockroom_app). The Worker holds no
+  // connection string. Both are created by `npm run neon:connector -- prod`.
+  //   HYPERDRIVE             the shared database: every shared-tier company
+  //   HYPERDRIVE_ENTERPRISE  one enterprise company's own database
+  // Only the tenant router (router.ts) chooses between them.
+  // Query caching is OFF on both: the cache keys on the query text, not on the
+  // company set in the transaction, so it could hand one company another
+  // company's rows (book lesson 19.9).
+  // Locally (npm run dev, the tests) each connects straight to a dev or test
+  // branch, from CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_<binding> in
+  // .env (git-ignored), never from this file.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "4d3a3ab805ea45e5a4554b568b3eaa7b"
+    },
+    {
+      "binding": "HYPERDRIVE_ENTERPRISE",
+      "id": "874e433af13641ce92ede91cdbec10aa"
+    }
+  ],
+  // Workers AI, for embeddings (embeddings.ts). It has no local version: `npm run
+  // dev` calls the real one and uses the free daily allowance. The tests turn
+  // remote bindings off and use the test embedder instead.
+  "ai": { "binding": "AI" },
+  // Not secret: the public address Better Auth puts in its metadata and tokens.
+  // Local runs override it in .dev.vars (http://localhost:8787).
+  "vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-08.shurem.workers.dev" }
+}

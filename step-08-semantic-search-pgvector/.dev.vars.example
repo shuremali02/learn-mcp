@@ -1,0 +1,7 @@
+# Copy to .dev.vars for `npm run dev` (it is git-ignored). Never commit real
+# values. These are the Worker's own local secrets, and only these: the Neon
+# connection strings live in .env, so the Worker never sees one.
+# Generate a secret with: openssl rand -base64 32
+BETTER_AUTH_SECRET=replace-with-at-least-32-random-characters
+# Local runs use localhost; the deployed URL is set in wrangler.jsonc.
+BETTER_AUTH_URL=http://localhost:8787
