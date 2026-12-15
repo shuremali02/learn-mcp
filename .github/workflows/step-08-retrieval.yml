@@ -22,6 +22,9 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
+      # The types of the secrets come from .dev.vars, which is never committed.
+      # The example has the same names, with placeholder values.
+      - run: cp .dev.vars.example .dev.vars
       - run: npm run typecheck
       - run: npm run eval:retrieval
         env:
