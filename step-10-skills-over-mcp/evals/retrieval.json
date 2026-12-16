@@ -1,0 +1,16 @@
+[
+  { "company": "indus-wholesale", "question": "What is the most I can take off the price for a regular shopkeeper myself?", "expect": { "document": "discounts", "line": 3 } },
+  { "company": "indus-wholesale", "question": "Can I give a discount to a new customer on their first order?", "expect": { "document": "discounts", "line": 6 } },
+  { "company": "indus-wholesale", "question": "Can I give a 15% discount to a new customer?", "expect": { "document": "discounts", "line": 6 } },
+  { "company": "indus-wholesale", "question": "The buyer opened the box already. Can he send it back?", "expect": { "document": "returns", "line": 4 } },
+  { "company": "indus-wholesale", "question": "How quickly must a customer tell us that goods arrived broken?", "expect": { "document": "returns", "line": 5 } },
+  { "company": "indus-wholesale", "question": "A shop has not paid an invoice that is three weeks late. Can it place new orders?", "expect": { "document": "credit-terms", "line": 6 } },
+  { "company": "indus-wholesale", "question": "How many days of holiday does each employee get in a year?", "expect": "abstain" },
+
+  { "company": "ravi-mart", "question": "Who must approve 4 percent off?", "expect": { "document": "discounts", "line": 4 } },
+  { "company": "ravi-mart", "question": "Is it cheaper for the client to pay cash on delivery?", "expect": { "document": "discounts", "line": 6 } },
+  { "company": "ravi-mart", "question": "Does a customer get cash or store credit when they send back unopened items?", "expect": { "document": "returns", "line": 3 } },
+  { "company": "ravi-mart", "question": "Can a new shop buy on credit from its first order?", "expect": { "document": "credit-terms", "line": 3 } },
+  { "company": "ravi-mart", "question": "What extra charge do we add when an invoice is overdue?", "expect": { "document": "credit-terms", "line": 6 } },
+  { "company": "ravi-mart", "question": "What is the capital of France?", "expect": "abstain" }
+]

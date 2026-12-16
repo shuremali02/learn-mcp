@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Screens preview</title>
+    <style>
+      body { font: 14px system-ui; margin: 16px; }
+      body.dark { background: #191919; color: #ededed; }
+      nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+      iframe { width: 100%; max-width: 720px; border: 1px solid #8888; border-radius: 12px; display: block; }
+      pre { white-space: pre-wrap; opacity: 0.75; }
+    </style>
+  </head>
+  <body>
+    <nav id="nav"></nav>
+    <iframe id="screen" title="Screen" sandbox="allow-scripts"></iframe>
+    <pre id="log"></pre>
+    <script type="module" src="./host.ts"></script>
+  </body>
+</html>
