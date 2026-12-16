@@ -1,5 +1,5 @@
 // Step 09: Stockroom's sales server, one deployment for many companies, now
-// with answers from each company's own policy documents.
+// with screens: an orders table, a sales chart and an order form in the chat.
 //   - /mcp needs a valid OAuth access token issued for this server (step 4).
 //     Better Auth and its data stay in D1: sign-in data only.
 //   - Every request gets ONE tenant context (tenant.ts): company, user, role
@@ -8,11 +8,14 @@
 //     Neon database or to its own. Tools call it and never see which.
 //   - Every query is fixed SQL in sales.ts, orders.ts, settings.ts or
 //     policies.ts. The model never writes SQL.
+//   - Screens (widgets.ts) are fixed HTML with no data in them. Three tools name
+//     one, and every tool still answers in text for apps that show no screens.
 //   - Searches by meaning (policies.ts) return passages to cite, or abstain.
 // The server keeps no state in memory between requests.
 import { env } from "cloudflare:workers";
 import { createMcpHandler } from "agents/mcp/server";
 import { McpServer, type McpRequestContext } from "@modelcontextprotocol/server";
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { z } from "zod";
 import { buildAuth, mcpResource, type Auth } from "./auth";
@@ -42,9 +45,11 @@ import {
   createOrder,
   decodeCursor,
   listOrders,
+  orderFormOptions,
   salesSummary,
 } from "./orders";
 import { withTenantDb } from "./router";
+import { SCREENS, registerScreens } from "./widgets";
 import { SettingsSchema, getSettings, updateSettings, type Settings } from "./settings";
 import { getProfile, listCompanyMembers, listMyCompanies, resolveTenant, type TenantContext, type TenantResult } from "./tenant";
 
@@ -109,7 +114,7 @@ const DB_UNAVAILABLE = toolError("The sales database could not be reached just n
 const SEARCH_UNAVAILABLE = toolError("The search could not run just now. Wait a moment and try again; if it keeps failing, tell the user. Do not answer from memory instead.");
 
 // The embeddings model, through the Worker's AI binding. Only the tests set
-// EMBEDDER, so it is not a variable in wrangler.jsonc.
+// EMBEDDER, so it is not a variable in cloudflare.config.ts.
 const embedder = () => chooseEmbedder((env as { EMBEDDER?: string }).EMBEDDER, (texts) => env.AI.run(REAL_MODEL, { text: texts }));
 
 // Embeds before any database transaction opens, so none waits for the model.
@@ -132,6 +137,11 @@ function rowsAsText(rows: Row[]): string {
 
 const isoDate = z.iso.date();
 
+// "Today" for Stockroom's customers, who are in Pakistan, not in UTC: at 2 AM
+// in Karachi it is still yesterday in UTC. (A company in another time zone
+// would need one in its settings.)
+const businessToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: BUSINESS_TIME_ZONE }).format(new Date());
+
 const CellSchema = z.union([z.string(), z.number(), z.null()]);
 
 // Builds a fresh MCP server for ONE request, so nothing about one caller can
@@ -145,6 +155,7 @@ function createServer(ctx: McpRequestContext): McpServer {
   if (!tenant) throw new Error("createServer was called without a tenant context");
   const orgId = tenant.orgId;
   const server = new McpServer({ name: SERVER_NAME, version: "0.9.0" });
+  registerScreens(server);
 
   // ---------- Who am I: useful for checking which company you connected as ----------
 
@@ -519,12 +530,13 @@ function createServer(ctx: McpRequestContext): McpServer {
     large_order: z.boolean().describe("True if the total reaches the company's salesThreshold setting."),
   });
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "list_orders",
     {
       title: "List orders, a page at a time",
       description:
-        "List the company's orders, newest first, a page at a time (20 by default, up to 50), with each order's number, date, customer, city, products and total in the company's currency. Every page also says how many orders match in all and their total revenue, so you can answer 'how many' without paging through everything. Narrow the list with from and to (YYYY-MM-DD, inclusive), customer (part of the customer's name, or their exact email) and product (part of a product's name). To see more, call again with the same filters and the nextCursor from the previous page; nextCursor is null on the last page. For totals by month, product or customer, use get_sales_summary instead.",
+        "Show the company's individual orders as an interactive TABLE in the chat, with buttons for the next and previous page. Use this when the user wants to see, list, find or check orders, such as 'show me last month's orders' or 'what did Hamza buy'. Where the app shows the table, don't repeat its rows in your reply: add one short remark at most. Lists orders newest first, a page at a time (20 by default, up to 50), with each order's number, date, customer, city, products and total in the company's currency. Every page also says how many orders match in all and their total revenue, so you can answer 'how many' without paging through everything. Narrow the list with from and to (YYYY-MM-DD, inclusive), customer (part of the customer's name, or their exact email) and product (part of a product's name). To see more, call again with the same filters and the nextCursor from the previous page; nextCursor is null on the last page. For totals, trends or comparisons by month, product or customer, use get_sales_summary instead.",
       inputSchema: z.object({
         from: isoDate.optional().describe("First order date to include, YYYY-MM-DD."),
         to: isoDate.optional().describe("Last order date to include, YYYY-MM-DD."),
@@ -537,8 +549,13 @@ function createServer(ctx: McpRequestContext): McpServer {
         orders: z.array(OrderSchema),
         nextCursor: z.string().nullable(),
         matching: z.object({ orders: z.number(), revenue: z.number() }),
+        currency: z.string(),
+        filters: z
+          .object({ from: z.string().optional(), to: z.string().optional(), customer: z.string().optional(), product: z.string().optional(), pageSize: z.number() })
+          .describe("The filters this page was made with; the table's Next page button sends them again."),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
+      _meta: { ui: { resourceUri: SCREENS.ordersTable } },
     },
     async ({ from, to, customer, product, pageSize, cursor }) => {
       const start = from || undefined;
@@ -563,16 +580,20 @@ function createServer(ctx: McpRequestContext): McpServer {
         matching.orders === 0
           ? "No orders match."
           : `${matching.orders} order(s) match, ${matching.revenue} ${settings.currency} in all. Showing ${orders.length}. ${more} ${UNTRUSTED_NOTICE}\n${lines.join("\n")}`;
-      return { content: [{ type: "text", text }], structuredContent: { orders, nextCursor, matching } };
+      return {
+        content: [{ type: "text", text }],
+        structuredContent: { orders, nextCursor, matching, currency: settings.currency, filters: { from: start, to: end, customer, product, pageSize } },
+      };
     },
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "get_sales_summary",
     {
       title: "Summarize sales by month, product or customer",
       description:
-        "Total the company's sales for a period, grouped by month, by product (highest revenue first) or by customer (highest spender first), plus the period's number of orders, total revenue and average order value. Amounts are before tax, in the company's currency. Use from and to (YYYY-MM-DD, inclusive) for a period; leave them out for all dates. Use this for overviews and totals; use list_orders to see individual orders.",
+        "Show the company's sales as a bar CHART in the chat. Use this when the user asks about totals, trends, comparisons or best sellers, such as 'how are sales going', 'sales by month' or 'top customers'. Where the app shows the chart, don't repeat every number in your reply: say what stands out. Totals sales for a period, grouped by month, by product (highest revenue first) or by customer (highest spender first), plus the period's number of orders, total revenue and average order value. Amounts are before tax, in the company's currency. Use from and to (YYYY-MM-DD, inclusive) for a period; leave them out for all dates. To see individual orders, use list_orders instead.",
       inputSchema: z.object({
         groupBy: z.enum(GROUPINGS).describe("month, product or customer."),
         from: isoDate.optional().describe("First date to include, YYYY-MM-DD."),
@@ -585,8 +606,10 @@ function createServer(ctx: McpRequestContext): McpServer {
         to: z.string().nullable(),
         groups: z.array(z.record(z.string(), CellSchema)),
         totals: z.object({ orders: z.number(), revenue: z.number(), average_order_value: z.number() }),
+        currency: z.string(),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
+      _meta: { ui: { resourceUri: SCREENS.salesChart } },
     },
     async ({ groupBy, from, to, limit }) => {
       const start = from || undefined;
@@ -604,7 +627,58 @@ function createServer(ctx: McpRequestContext): McpServer {
         totals.orders === 0
           ? `No sales for ${period}.`
           : `Sales by ${groupBy}, ${period}: ${totals.orders} orders, ${totals.revenue} ${settings.currency}, average order ${totals.average_order_value} ${settings.currency}. ${UNTRUSTED_NOTICE}\n${rowsAsText(groups)}`;
-      return { content: [{ type: "text", text }], structuredContent: { groupBy, from: start ?? null, to: end ?? null, groups, totals } };
+      return { content: [{ type: "text", text }], structuredContent: { groupBy, from: start ?? null, to: end ?? null, groups, totals, currency: settings.currency } };
+    },
+  );
+
+  registerAppTool(
+    server,
+    "open_order_form",
+    {
+      title: "Open the new order form",
+      description:
+        "Open an interactive order FORM in the chat, where the user picks a customer and products from the company's lists and presses Save themselves. Use this when the user wants to place, add or enter an order but hasn't given every detail, such as 'I need to enter an order' or 'new order for Hamza'. Pass what they did say as customer and items, and the form opens with it filled in. Opening the form saves NOTHING: never say an order is recorded until the form or the user confirms it. If the user says they see no form, ask for the customer, products and quantities, then use create_order.",
+      inputSchema: z.object({
+        customer: z.string().trim().max(200).optional().describe("The customer's exact name, if the user gave one."),
+        items: z
+          .array(z.object({ product: z.string().trim().min(1).max(200), quantity: z.number().int().min(1).max(10_000).default(1) }))
+          .max(20)
+          .optional()
+          .describe("Products the user already named, by exact name, with quantities."),
+      }),
+      outputSchema: z.object({
+        customers: z.array(z.object({ label: z.string(), value: z.string() })),
+        products: z.array(z.object({ name: z.string(), list_price: z.number() })),
+        moreCustomers: z.boolean().describe("True if the company has more customers than the form lists."),
+        moreProducts: z.boolean().describe("True if the company has more products than the form lists."),
+        today: z.string(),
+        currency: z.string(),
+        prefill: z.object({ customer: z.string().optional(), items: z.array(z.object({ product: z.string(), quantity: z.number() })) }),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+      _meta: { ui: { resourceUri: SCREENS.orderForm } },
+    },
+    async ({ customer, items }) => {
+      const settings = await settingsOrNull(tenant);
+      if (!settings) return DB_UNAVAILABLE;
+      const result = await fromDatabase(tenant, (db) => orderFormOptions(db, orgId));
+      if (!result.ok) return DB_UNAVAILABLE;
+      const options = result.value;
+      // Fill in only what is really on the lists, spelled the way they spell it.
+      const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+      const prefill = {
+        customer: customer ? options.customers.find((c) => same(c.value, customer))?.value : undefined,
+        items: (items ?? []).flatMap((i) => {
+          const product = options.products.find((p) => same(p.name, i.product));
+          return product ? [{ product: product.name, quantity: i.quantity }] : [];
+        }),
+      };
+      const missed = [
+        ...(customer && !prefill.customer ? [customer] : []),
+        ...(items ?? []).filter((i) => !options.products.some((p) => same(p.name, i.product))).map((i) => i.product),
+      ];
+      const text = `The order form is open, with ${options.customers.length} customer(s) and ${options.products.length} product(s) to choose from. Nothing is saved yet: the user presses Save in the form.${missed.length ? ` Not found, so not filled in: ${missed.join(", ")}.` : ""} If the app shows no form, ask for the customer, products and quantities and use create_order. ${UNTRUSTED_NOTICE}`;
+      return { content: [{ type: "text", text }], structuredContent: { ...options, today: businessToday(), currency: settings.currency, prefill } };
     },
   );
 
@@ -613,7 +687,7 @@ function createServer(ctx: McpRequestContext): McpServer {
     {
       title: "Record a new order",
       description:
-        "Record a new sales order for the company: one customer and one or more products with quantities. Each product is charged at its current list price, which is saved on the order line. The customer is their exact email or exact name; products are their exact names (use list_orders or answer_business_question to find them). The order is saved completely or not at all. Only call this when the user has clearly asked to record the order, and repeat back the customer, products and quantities first if anything is unclear. It returns the new order number and total.",
+        "Save a new sales order at once, with no form. Use this only when the user has already given the customer, the products and the quantities in the chat; if any is missing, or they ask for a form, use open_order_form instead. An order has one customer and one or more products with quantities. Each product is charged at its current list price, which is saved on the order line. The customer is their exact email or exact name; products are their exact names (use list_orders or answer_business_question to find them). The order is saved completely or not at all. Only call this when the user has clearly asked to record the order, and repeat back the customer, products and quantities first if anything is unclear. It returns the new order number and total.",
       inputSchema: z.object({
         customer: z.string().trim().min(1).max(200).describe("The customer's exact email, or their exact name."),
         orderDate: isoDate.optional().describe("The order's date, YYYY-MM-DD. Defaults to today in Pakistan. Can't be in the future."),
@@ -642,10 +716,7 @@ function createServer(ctx: McpRequestContext): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async ({ customer, orderDate, items }) => {
-      // "Today" for Stockroom's customers, who are in Pakistan, not in UTC: at
-      // 2 AM in Karachi it is still yesterday in UTC. (A company in
-      // another time zone would need one in its settings.)
-      const today = new Intl.DateTimeFormat("en-CA", { timeZone: BUSINESS_TIME_ZONE }).format(new Date());
+      const today = businessToday();
       const date = orderDate || today;
       if (date > today) return toolError(`The order date ${date} is in the future. Use today (${today}) or an earlier date.`);
       const settings = await settingsOrNull(tenant);

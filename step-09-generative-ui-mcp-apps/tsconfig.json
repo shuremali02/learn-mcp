@@ -4,14 +4,13 @@
     "lib": [
       "es2024"
     ],
-    "module": "es2022",
+    "module": "preserve",
     "moduleResolution": "bundler",
     "strict": true,
     "noEmit": true,
     "isolatedModules": true,
     "skipLibCheck": true,
     "types": [
-      "./worker-configuration.d.ts",
       "node",
       "@cloudflare/vitest-plugin/types"
     ],
@@ -21,6 +20,7 @@
     "src/**/*.ts",
     "test/**/*.ts",
     "scripts/**/*.ts",
-    "worker-configuration.d.ts"
+    "cloudflare.config.ts",
+    ".cloudflare/types"
   ]
 }

@@ -6,7 +6,8 @@
 // The order matters. Access goes first (D1), so nothing writes new rows while
 // the old ones are being deleted. At the end it counts again and fails if any
 // row is left. People keep their accounts and their other companies.
-import { authSql, safeId, wrangler } from "./auth-db.ts";
+import { authSql, cf, safeId } from "./auth-db.ts";
+import { resourceId } from "./config-ids.ts";
 import { SHARED, databaseOf, main, ownerUrl, parseArgs, tablesWithRows, withOwner } from "./databases.ts";
 
 // Children before parents, so no foreign key is ever left dangling.
@@ -59,7 +60,8 @@ await main(async () => {
 
   // 3. The cached settings, and last the routing row: until everything else is
   //    gone, a second run must still find the right database.
-  wrangler(["kv", "key", "delete", `org:${orgId}:settings`, "--binding", "CONFIG", target === "prod" ? "--remote" : "--local"]);
+  // cf puts the key in a URL, so its colons must be encoded.
+  cf(["kv", "keys", "delete", encodeURIComponent(`org:${orgId}:settings`), "--namespace-id", resourceId("CONFIG")], target);
   await withOwner(ownerUrl(SHARED, target), (client) => client.query("DELETE FROM tenants WHERE org_id = $1", [orgId]));
   console.log(`\nClosed. No row of company ${orgId} is left in the ${database.name} database.`);
   if (database !== SHARED) console.log("Its dedicated Neon project, with its backups, is yours to delete in the Neon console.");

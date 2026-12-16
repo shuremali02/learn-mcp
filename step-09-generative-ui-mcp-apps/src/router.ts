@@ -14,7 +14,7 @@ export type Tier = "shared" | "enterprise";
 export type Placement = { tier: Tier; database: string };
 
 // The dedicated databases this Worker is bound to. A new enterprise company
-// needs a Hyperdrive binding in wrangler.jsonc and a line here.
+// needs a Hyperdrive binding in cloudflare.config.ts and a line here.
 const DEDICATED: Record<string, () => Hyperdrive> = {
   HYPERDRIVE_ENTERPRISE: () => env.HYPERDRIVE_ENTERPRISE,
 };
@@ -45,7 +45,7 @@ export function connectionStringFor(placement: Placement): string {
 // Runs a tool's queries as the caller's company, in the caller's database.
 export async function withTenantDb<T>(tenant: Placement & { orgId: string; requestId: string }, work: (db: Db) => Promise<T>): Promise<T> {
   const connectionString = connectionStringFor(tenant);
-  // Lets `npx wrangler tail` show which database a company's call reached.
+  // Lets the Worker's logs show which database a company's call reached.
   console.log(JSON.stringify({ event: "tenant_db", tenant: `org:${tenant.orgId}`, requestId: tenant.requestId, database: tenant.database }));
   return forTenant(tenant, work, connectionString);
 }

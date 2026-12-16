@@ -11,7 +11,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { forTenant, withClient, type Db } from "../src/db";
 import { TEST_MODEL, testEmbedder, toVectorText } from "../src/embeddings";
-import { COUNT_ORDERS_SQL, FIND_CUSTOMER_SQL, FIND_PRODUCTS_SQL, LIST_ORDERS_SQL } from "../src/orders";
+import { COUNT_ORDERS_SQL, FIND_CUSTOMER_SQL, FIND_PRODUCTS_SQL, FORM_CUSTOMERS_SQL, FORM_PRODUCTS_SQL, LIST_ORDERS_SQL } from "../src/orders";
 import { COUNT_PASSAGES_SQL, COUNT_PRODUCTS_SQL, SEARCH_POLICIES_SQL, SEARCH_PRODUCTS_SQL } from "../src/policies";
 import { PLACEMENT_SQL } from "../src/router";
 import { GET_SETTINGS_SQL } from "../src/settings";
@@ -210,13 +210,24 @@ async function callEveryTool(who: Connection): Promise<string> {
     ["list_orders", { customer: "alpha.secret@example.com" }],
     ["get_sales_summary", { groupBy: "customer", limit: 50 }],
     ["get_sales_summary", { groupBy: "month" }],
+    ["open_order_form", {}],
     ["search_sales_policy", { question: "Which customers get a discount?" }],
     ["find_products", { need: "rice for biryani" }],
     // create_order is tried in the "not found" test below: its error repeats
     // the name it was given, so a marker search would find our own words.
   ];
   const replies: string[] = [];
-  for (const [i, [name, args]] of calls.entries()) replies.push(JSON.stringify(await callTool(who.token, 200 + i, name, args)));
+  for (const [i, [name, args]] of calls.entries()) {
+    const reply = await callTool(who.token, 200 + i, name, args);
+    // list_orders repeats the caller's own filters, for the table's Next page
+    // button. Those are our words, not data: check they are exactly what we
+    // sent, then leave them out, so a marker found anywhere else is a leak.
+    if (name === "list_orders") {
+      expect(reply.result.structuredContent.filters).toEqual({ pageSize: 20, ...args });
+      delete reply.result.structuredContent.filters;
+    }
+    replies.push(JSON.stringify(reply));
+  }
   return replies.join("\n");
 }
 
@@ -294,6 +305,8 @@ function everyQuery(orgId: string): Check[] {
     { name: "search_policies", sql: SEARCH_POLICIES_SQL, params: [orgId, toVectorText(discountQuestion), TEST_MODEL, 50] },
     { name: "search_products", sql: SEARCH_PRODUCTS_SQL, params: [orgId, toVectorText(discountQuestion), TEST_MODEL, 50] },
     { name: "count_passages", sql: COUNT_PASSAGES_SQL, params: [orgId] },
+    { name: "form_customers", sql: FORM_CUSTOMERS_SQL, params: [orgId, 50] },
+    { name: "form_products", sql: FORM_PRODUCTS_SQL, params: [orgId, 50] },
     { name: "count_products", sql: COUNT_PRODUCTS_SQL, params: [orgId] },
   ];
 }

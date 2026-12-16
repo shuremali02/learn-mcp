@@ -236,3 +236,47 @@ export async function createOrder(db: Db, orgId: string, input: NewOrder): Promi
   const total = Math.round(items.reduce((sum, i) => sum + i.line_total, 0) * 100) / 100;
   return { order_number: orderNumber, order_date: input.orderDate, customer: customer.name, items, total };
 }
+
+// ---------- open_order_form ----------
+
+// The most a form lists. Enough for a small distributor, and small enough for
+// a model's context; the form says so when a company has more.
+export const FORM_LIST_MAX = 200;
+
+export const FORM_CUSTOMERS_SQL = `
+  SELECT name, city, email, count(*) OVER (PARTITION BY lower(name))::int AS same_name
+  FROM customers
+  WHERE org_id = $1
+  ORDER BY name, city, customer_id
+  LIMIT $2`;
+
+export const FORM_PRODUCTS_SQL = `
+  SELECT name, list_price::float8 AS list_price
+  FROM products
+  WHERE org_id = $1
+  ORDER BY name
+  LIMIT $2`;
+
+export type FormOptions = {
+  customers: { label: string; value: string }[];
+  products: { name: string; list_price: number }[];
+  moreCustomers: boolean;
+  moreProducts: boolean;
+};
+
+export async function orderFormOptions(db: Db, orgId: string): Promise<FormOptions> {
+  // One extra row each: if it comes back, there are more than the form lists.
+  const customers = (await db.query<{ name: string; city: string; email: string; same_name: number }>(FORM_CUSTOMERS_SQL, [orgId, FORM_LIST_MAX + 1])).rows;
+  const products = (await db.query<{ name: string; list_price: number }>(FORM_PRODUCTS_SQL, [orgId, FORM_LIST_MAX + 1])).rows;
+  return {
+    // create_order takes a name or an email. Emails are personal, so one is
+    // sent only where two customers share a name and the name can't tell them apart.
+    customers: customers.slice(0, FORM_LIST_MAX).map((c) => ({
+      label: c.same_name > 1 ? `${c.name} (${c.city}, ${c.email})` : `${c.name} (${c.city})`,
+      value: c.same_name > 1 ? c.email : c.name,
+    })),
+    products: products.slice(0, FORM_LIST_MAX),
+    moreCustomers: customers.length > FORM_LIST_MAX,
+    moreProducts: products.length > FORM_LIST_MAX,
+  };
+}

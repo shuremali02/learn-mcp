@@ -4,13 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "typecheck": "wrangler types && tsc",
-    "test": "vitest run",
-    "deploy": "wrangler deploy",
+    "build:widgets": "node scripts/build-widgets.ts",
+    "preview:widgets": "npm run build:widgets && vite widgets/preview --config widgets/preview/vite.config.ts",
+    "dev": "npm run build:widgets && cf dev",
+    "typecheck": "cf workers types && tsc && tsc -p widgets",
+    "test": "npm run build:widgets && vitest run",
+    "deploy": "npm run build:widgets && cf deploy",
     "auth:generate": "auth generate --config auth.config.ts --output migrations/0001_better_auth.sql",
-    "db:migrate:local": "wrangler d1 migrations apply learn-mcp-step-09-auth --local",
-    "db:migrate:remote": "wrangler d1 migrations apply learn-mcp-step-09-auth --remote",
+    "db:migrate:local": "node scripts/migrate-auth.ts",
+    "db:migrate:remote": "node scripts/migrate-auth.ts prod",
     "neon:migrate": "node --env-file-if-exists=.env scripts/migrate.ts",
     "neon:connector": "node --env-file-if-exists=.env scripts/connector.ts",
     "neon:seed": "node --env-file-if-exists=.env scripts/seed-company.ts",
@@ -25,6 +27,7 @@
     "@better-auth/core": "1.7.30",
     "@better-auth/mcp": "1.7.30",
     "@better-auth/oauth-provider": "1.7.30",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
     "@modelcontextprotocol/server": "2.4.0",
     "agents": "0.35.0",
     "better-auth": "1.7.30",
@@ -33,12 +36,20 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.10.3",
+    "@cloudflare/vite-plugin": "2.1.0",
+    "@cloudflare/vitest-plugin": "1.12.0",
     "@types/node": "24.19.4",
     "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "auth": "1.7.30",
+    "cf": "1.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "7.0.2",
-    "vitest": "5.1.2",
-    "wrangler": "4.171.0"
+    "vite": "8.4.4",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "5.1.2"
   }
 }

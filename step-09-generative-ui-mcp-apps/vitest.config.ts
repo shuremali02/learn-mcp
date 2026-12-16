@@ -55,18 +55,20 @@ function asConnector(ownerUrl: string): string {
 process.env.TEST_DATABASE_URL = sharedUrl;
 process.env.ENTERPRISE_TEST_DATABASE_URL = enterpriseUrl;
 process.env.TEST_CONNECTOR_PASSWORD = connectorPassword;
-// Wrangler insists on a local database for each Hyperdrive binding; these.
+// Each Hyperdrive binding needs a local database; these.
 process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE = asConnector(sharedUrl);
 process.env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_ENTERPRISE = asConnector(enterpriseUrl);
 
-// Runs the tests inside the Workers runtime, using this step's wrangler config,
+// Runs the tests inside the Workers runtime, using this step's cloudflare.config.ts,
 // with a fresh local D1 database that gets Better Auth's tables before the tests.
 export default defineConfig(async () => {
   const migrations = await readD1Migrations("./migrations");
   return {
+    // The same alias as vite.config.ts, which explains why.
+    resolve: { alias: { "zod/v4": "zod" } },
     plugins: [
       cloudflareTest({
-        wrangler: { configPath: "./wrangler.jsonc" },
+        config: true,
         // The AI binding only exists on Cloudflare. Off, so the tests need no
         // network to Cloudflare and no login; they use the test embedder.
         remoteBindings: false,

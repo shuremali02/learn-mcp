@@ -107,6 +107,7 @@ describe("guessing", () => {
         ["compare_designs", { comparison: "customer_cities" }],
         ["get_sales_summary", { groupBy: "customer", limit: 50 }],
         ["list_orders", { customer: "Hidden", pageSize: 50 }],
+        ["open_order_form", {}],
         ["list_orders", { from: "2026-06-15", to: "2026-06-15", pageSize: 50 }],
       ];
       for (const [tool, args] of calls) {

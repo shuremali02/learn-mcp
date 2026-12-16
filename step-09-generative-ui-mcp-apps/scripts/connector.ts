@@ -8,13 +8,14 @@
 //         .env, as CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_<binding>,
 //         which `npm run dev` gives to the Hyperdrive bindings.
 //   prod  creates one Hyperdrive config per database (query caching OFF) and
-//         writes its id into wrangler.jsonc, or, if it exists already, updates
+//         writes its id into cloudflare.config.ts, or, if it exists already, updates
 //         it with the new password.
 //
 // No password is ever written to a committed file or shown on screen.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { findId, saveId } from "./config-ids.ts";
 import { main, ownerUrls, withOwner, type Target, type TenantDatabase } from "./databases.ts";
 
 const ROLE = "stockroom_app";
@@ -51,25 +52,34 @@ function saveLocally(database: TenantDatabase, connector: URL): void {
   console.log(`${database.name}: ${ROLE} can log in on ${connector.host}. Its connection string is in .env as ${name}.`);
 }
 
-// Hands the new string straight to Wrangler, so the password is never shown on
-// screen (where it could end up copied into a chat or a screenshot).
+// Hands the new login straight to the Cloudflare CLI, so the password is never
+// shown on screen (where it could end up copied into a chat or a screenshot).
 function saveInHyperdrive(database: TenantDatabase, connector: URL, password: string): void {
-  const config = readFileSync("wrangler.jsonc", "utf8");
-  const binding = new RegExp(`("binding": "${database.binding}",\\s*"id": ")([^"]+)"`);
-  const current = config.match(binding)?.[2];
-  if (!current) throw new Error(`wrangler.jsonc has no Hyperdrive binding called ${database.binding}.`);
-  const existing = /^[0-9a-f]{32}$/.test(current) ? current : undefined;
-  const what = existing ? ["update", existing] : ["create", database.hyperdrive];
+  const existing = findId(database.binding);
+  const body = {
+    name: database.hyperdrive,
+    origin: {
+      scheme: "postgres",
+      host: connector.hostname,
+      port: Number(connector.port || 5432),
+      database: connector.pathname.slice(1),
+      user: ROLE,
+      password,
+    },
+    // Off: the cache doesn't know which company a query ran for.
+    caching: { disabled: true },
+  };
+  const what = existing ? ["edit", existing] : ["create"];
   console.log(`${database.name}: ${ROLE} can log in on ${connector.host}. Hyperdrive ${what.join(" ")} (caching off)...`);
-  const run = spawnSync("npx", ["wrangler", "hyperdrive", ...what, `--connection-string=${connector.href}`, "--caching-disabled"], { encoding: "utf8" });
-  // Just in case Wrangler repeats the string, hide the password.
+  const run = spawnSync("npx", ["cf", "hyperdrive", ...what, "--body", JSON.stringify(body)], { encoding: "utf8" });
+  // Just in case cf repeats the request, hide the password.
   const output = `${run.stdout ?? ""}${run.stderr ?? ""}`.replaceAll(password, "********");
-  if (run.status !== 0) throw new Error(`${output}\nWrangler failed (see above). The role has a new password, so just run this script again once it is fixed.`);
+  if (run.status !== 0) throw new Error(`${output}\ncf failed (see above). The role has a new password, so just run this script again once it is fixed.`);
   if (!existing) {
     const id = output.match(/"id":\s*"([0-9a-f]{32})"/)?.[1];
-    if (!id) throw new Error(`${output}\nHyperdrive was created, but its id wasn't in Wrangler's output. Copy the id into wrangler.jsonc by hand.`);
-    writeFileSync("wrangler.jsonc", config.replace(binding, `$1${id}"`));
-    console.log(`${database.name}: Hyperdrive ${id} is in wrangler.jsonc.`);
+    if (!id) throw new Error(`${output}\nHyperdrive was created, but its id wasn't in cf's output. Copy the id into cloudflare.config.ts by hand.`);
+    saveId(database.binding, id);
+    console.log(`${database.name}: Hyperdrive ${id} is in cloudflare.config.ts.`);
   }
 }
 
