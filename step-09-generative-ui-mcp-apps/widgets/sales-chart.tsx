@@ -35,7 +35,7 @@ function SalesChart({ data }: { data: SalesSummary }) {
         <tbody>
           {groups.map((g, i) => {
             const name = String(g[groupBy] ?? "");
-            const more = g.orders != null ? `${count(Number(g.orders))} orders` : `${count(Number(g.units_sold ?? 0))} units sold`;
+            const more = g.orders != null ? `${count(Number(g.orders))} ${Number(g.orders) === 1 ? "order" : "orders"}` : `${count(Number(g.units_sold ?? 0))} units sold`;
             return (
               // Two customers can share a name, so the position is the key.
               <tr key={i} title={more}>

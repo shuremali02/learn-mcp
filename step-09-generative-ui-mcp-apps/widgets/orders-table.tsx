@@ -38,7 +38,7 @@ function OrdersTable({ first, app }: { first: OrdersPage; app: App }) {
       <div>
         <h1>Orders</h1>
         <p className="sub">
-          {count(matching.orders)} orders, {money(matching.revenue, currency)} in all
+          {count(matching.orders)} {matching.orders === 1 ? "order" : "orders"}, {money(matching.revenue, currency)} in all
         </p>
         <div className="scroll" tabIndex={0} role="region" aria-label="Orders table">
           <table>

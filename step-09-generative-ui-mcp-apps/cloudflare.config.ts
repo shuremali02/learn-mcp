@@ -6,7 +6,7 @@ import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 export default defineConfig(({ mode }) => ({
   worker: {
     name: "learn-mcp-step-09",
-    // Today's date in UTC when the step was created. No nodejs_compat flag:
+    // Today's date in UTC when the step was created. No compatibility flag:
     // Node.js compatibility is on by default from 2026-08-04, and the pg
     // driver relies on it.
     compatibilityDate: "2026-12-16",
@@ -39,8 +39,8 @@ export default defineConfig(({ mode }) => ({
       // another company's rows (book lesson 19.9).
       // Locally each connects straight to a dev or test branch, from
       // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_<binding> in .env.
-      HYPERDRIVE: bindings.hyperdrive({ id: "00000000000000000000000000000000" }),
-      HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({ id: "00000000000000000000000000000000" }),
+      HYPERDRIVE: bindings.hyperdrive({ id: "36dc5f70e100453cb34be0067c55b422" }),
+      HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({ id: "f52f392e79d84d3aa3911085488a1051" }),
       // Workers AI, for embeddings (embeddings.ts). It has no local version:
       // `npm run dev` calls the real one and uses the free daily allowance.
       // The tests use the test embedder instead.

@@ -635,9 +635,9 @@ function createServer(ctx: McpRequestContext): McpServer {
     server,
     "open_order_form",
     {
-      title: "Open the new order form",
+      title: "Enter a new order (opens a form)",
       description:
-        "Open an interactive order FORM in the chat, where the user picks a customer and products from the company's lists and presses Save themselves. Use this when the user wants to place, add or enter an order but hasn't given every detail, such as 'I need to enter an order' or 'new order for Hamza'. Pass what they did say as customer and items, and the form opens with it filled in. Opening the form saves NOTHING: never say an order is recorded until the form or the user confirms it. If the user says they see no form, ask for the customer, products and quantities, then use create_order.",
+        "START HERE for any new order. Opens an interactive order FORM in the chat, where the user picks the customer, products and quantities from the company's own lists and presses Save. Call it AT ONCE when the user wants to place, add, enter or create an order and hasn't given every detail, such as 'I need to enter a new order' or 'new order for Hamza'. Do NOT ask for the customer, products or quantities first: the form asks for them, and every input here is optional. If the user did name a customer or products, pass them and the form opens with them filled in. Opening the form saves NOTHING: never say an order is recorded until the form or the user confirms it. Only if the user says no form appeared, ask for the details in the chat and use create_order.",
       inputSchema: z.object({
         customer: z.string().trim().max(200).optional().describe("The customer's exact name, if the user gave one."),
         items: z
@@ -685,9 +685,9 @@ function createServer(ctx: McpRequestContext): McpServer {
   server.registerTool(
     "create_order",
     {
-      title: "Record a new order",
+      title: "Save an order whose details are all known",
       description:
-        "Save a new sales order at once, with no form. Use this only when the user has already given the customer, the products and the quantities in the chat; if any is missing, or they ask for a form, use open_order_form instead. An order has one customer and one or more products with quantities. Each product is charged at its current list price, which is saved on the order line. The customer is their exact email or exact name; products are their exact names (use list_orders or answer_business_question to find them). The order is saved completely or not at all. Only call this when the user has clearly asked to record the order, and repeat back the customer, products and quantities first if anything is unclear. It returns the new order number and total.",
+        "Save a complete sales order at once, with no form. Use this ONLY when the customer, every product and every quantity are already in the chat and the user has clearly asked to record the order. If any of them is missing, do NOT ask for it: call open_order_form instead, which lets the user pick from lists. An order has one customer and one or more products with quantities. Each product is charged at its current list price, which is saved on the order line. The customer is their exact email or exact name; products are their exact names. The order is saved completely or not at all. Calling this twice makes two orders. It returns the new order number and total.",
       inputSchema: z.object({
         customer: z.string().trim().min(1).max(200).describe("The customer's exact email, or their exact name."),
         orderDate: isoDate.optional().describe("The order's date, YYYY-MM-DD. Defaults to today in Pakistan. Can't be in the future."),

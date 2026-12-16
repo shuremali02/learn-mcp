@@ -1,4 +1,4 @@
-Live `/mcp` URL: not deployed yet (planned: https://learn-mcp-step-09.shurem.workers.dev/mcp)
+Live `/mcp` URL: https://learn-mcp-step-09.shurem.workers.dev/mcp
 
 # Step 09 notes: screens in the chat
 
@@ -45,7 +45,7 @@ Wrangler and are graded the same; only this copy is converted.
 - [x] By hand: approve the `cf auth login` sign-in in the browser (it doesn't reuse Wrangler's)
 - [x] New D1 `learn-mcp-step-09-auth` and KV `learn-mcp-step-09-config`
 - [x] By hand: the six connection strings in `.env` (never in the chat)
-- [ ] By hand, in my own terminal: the two `cf hyperdrive create` commands and the deployed secret
+- [x] By hand, in my own terminal: `npm run neon:connector -- prod` (two Hyperdrive configs) and the first deploy with its secret
 - [x] Typecheck passed before any new code (the full tests ran after it, once Neon was ready)
 
 Build (prompts 2 to 6)
@@ -78,21 +78,42 @@ company's data. The test now checks `filters` is exactly what the caller sent an
 everything else. After that change I re-ran the isolation, screen and sign-in tests: 37 of 37.
 
 Deploy and test (prompt 7)
-- [ ] Deploy (only after my yes)
-- [ ] Claude: `claude.png`
-- [ ] ChatGPT: `chatgpt.png`
+- [x] Deploy (only after my yes), 2026-12-16
+
+Do each check as Indus Wholesale in Claude, then as Ravi Mart in ChatGPT:
+
+| # | Do this | Expected | Claude | ChatGPT |
+| --- | --- | --- | --- | --- |
+| 1 | Ask: show me our latest orders | Orders table | Yes | Yes |
+| 2 | Press Next page, then Previous page | The rows change, the filters stay | Yes | Yes |
+| 3 | Ask: how are sales going month by month? | Bar chart with amounts | Yes | Yes |
+| 4 | Ask: I need to enter a new order | Form opens, nothing is saved | Yes | Yes, after the description fix |
+| 5 | Fill in the form, press Save | An order number appears | Yes, SO-20261217-T2Z4VN | Yes, SO-20261217-773SSE |
+| 6 | Ask: show me today's orders | The new order, only once | Yes | Yes |
+| 7 | As Ravi Mart, look for Indus Wholesale's order SO-20261217-T2Z4VN | It isn't there (both companies have the same sample customers, so a saved order is the real proof) | not needed | Yes, today's orders: none (`chatgpt-isolation.png`) |
+| 8 | Ask for orders in January 2020 | "No orders match." | | Yes |
+| 9 | Switch the app to dark mode | Readable, no white box | Yes | Yes |
+
+Anything that behaves differently between the two apps:
+
+- "I need to enter a new order": Claude opened the form. ChatGPT asked for the customer's name in
+  the chat instead, twice, because both tools' descriptions left it room to ask first. I changed
+  them to say "call it at once, don't ask first", and after the deploy ChatGPT opened the form.
+
+- [x] Claude: `claude.png` (chart), `claude-orders-table.png`, `claude-order-form.png`
+- [x] ChatGPT: `chatgpt.png` (chart), `chatgpt-orders-table.png`, `chatgpt-order-form.png`, `chatgpt-order-saved.png`, `chatgpt-isolation.png`
 
 Mine to do
-- [ ] Practice answers
-- [ ] Reflection
+- [x] Practice answers
+- [x] Reflection
 - [ ] Commit, tag `step-09-done`, push, update the form
 
 ## Practice
 
-Practice:
+Practice: 1 A, 2 B, 3 D, 4 D, 5 A, 6 B, 7 C, 8 C, 9 B, 10 C, 11 D, 12 A, 13 D, 14 C, 15 C
 
 ## Reflection
 
-- What I learned:
-- What was hard, and how I got past it:
-- What I will learn next on my own:
+- What I learned: I learned that tool descriptions help ChatGPT decide whether to open a widget or ask questions first. In my test, the order form did not open because ChatGPT kept asking for the customer's name. After improving the tool descriptions, the form opened correctly. This taught me that clear tool descriptions are important for choosing the right action.
+- What was hard, and how I got past it: The hardest part was fixing the order form issue in ChatGPT. I approved the updated deployment and tested it again. I also tested company separation and confirmed that Indus Wholesale's order was not visible to Ravi Mart.
+- What I will learn next on my own: I want to learn more about Agent Skills in Step 10 and understand how to build and use them in real projects. I also want to try designing a custom screen of my own.
