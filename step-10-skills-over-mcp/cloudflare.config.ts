@@ -24,10 +24,10 @@ export default defineConfig(({ mode }) => ({
       // Better Auth's database: users, sessions, OAuth clients, tokens,
       // companies and members. Auth data only; business data lives in Neon.
       // Its migrations are in migrations/ (npm run db:migrate:local or :remote).
-      AUTH_DB: bindings.d1({ name: "learn-mcp-step-10-auth", id: "00000000-0000-0000-0000-000000000000" }),
+      AUTH_DB: bindings.d1({ name: "learn-mcp-step-10-auth", id: "400d4d56-03d5-4f12-81e9-efe96eeeb800" }),
       // Company settings, cached under org:<companyId>:settings (tenant.ts
       // builds the key). Neon holds the real values; this is only a copy.
-      CONFIG: bindings.kv({ id: "00000000000000000000000000000000" }),
+      CONFIG: bindings.kv({ id: "ee4db8927e1a4b5d8ff7778ad61441f9" }),
       // Neon, through Hyperdrive: one pool of connections per tenant database,
       // each logged in as the connector role (stockroom_app). The Worker holds
       // no connection string. `npm run neon:connector -- prod` creates both.

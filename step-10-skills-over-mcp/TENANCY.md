@@ -44,11 +44,13 @@ If step 2 or 3 fails because a database is down, the request gets a 503 and no t
 | `who_am_i`, `list_company_members` | `tenant.orgId` and `tenant.userId` in fixed D1 queries |
 | `list_my_companies` | `tenant.userId`: the caller's own memberships, names and roles only |
 | `get_company_settings`, `update_company_settings` | Neon through the router, and KV under `tenantKey(tenant, "settings")` |
+| `update_company_playbook` | `tenant.orgId`, after an admin check. Written through the router, never cached in KV |
+| Skills (`skills/list`, `skills/get`, `resources/read`) | The playbook is built per request from `tenant`, through the router. Its address has no company ID. Every answer is `cacheScope: "private"` |
 | `invite_member`, `remove_member` | `tenant.orgId`, after an admin check. People are named by email |
 | `search_sales_policy`, `find_products` | `withTenantDb(tenant, ...)`, plus `org_id = $1` in each query. Passages and embeddings are rows in the company's own tables, under the same forced row-level security |
 | `add_policy_document` | `tenant.orgId`, after an admin check. It replaces a document of that company only |
 | Workers AI | Gets only the text to embed, with no company or user ID |
-| Resources and prompts | This server has none. New ones would get the same context |
+| Screens (`ui://`) and prompts | The screens are the same files for everyone and hold no data. There are no prompts |
 | Logs | The router logs `org:<orgId>`, a request ID and the binding's name. No rows or parameters |
 | Hyperdrive | Query caching is off, because its cache doesn't know the company |
 | Later: queues, Workflows, tasks, events | `TenantEnvelope` (`orgId`, `userId`, `requestId`). No role, because it must be looked up again |
@@ -65,7 +67,7 @@ If step 2 or 3 fails because a database is down, the request gets a 503 and no t
 | **Changes a role or removes someone** | Takes effect on their next call. Removal also deletes their refresh tokens and consents for this company |
 | **Closes** | `npm run tenant:close -- <companyId>` shows what would go. With `--yes` it stops access, deletes the rows, counts again, then clears the cached settings. The dedicated Neon project is deleted by hand |
 
-To add another enterprise company: create its database, then add a line to `scripts/databases.ts`, a Hyperdrive binding to `wrangler.jsonc` and a line to `DEDICATED` in `src/router.ts`.
+To add another enterprise company: create its database, then add a line to `scripts/databases.ts`, a Hyperdrive binding to `cloudflare.config.ts` and a line to `DEDICATED` in `src/router.ts`.
 
 ## Known limits
 
@@ -77,7 +79,11 @@ To add another enterprise company: create its database, then add a line to `scri
 - **Backups.** Neon's restore history keeps a closed company's rows until it expires.
 - **Single sign-on** (optional in this step) is not built.
 
-## Test results (2026-12-13)
+## Skills, added in step 10 (2026-12-17)
+
+`test/tenancy/skills.test.ts` has 16 tests, with two shared-tier companies, one dedicated-tier company and one that has set nothing. Each company gets only its own playbook through `skills/list`, `skills/get` and `resources/read`, and another company's digest never shows either, because it would let someone test guesses. A member is refused `update_company_playbook` (in `cross-tenant.test.ts`). Results are in NOTES.md.
+
+## Step 08 test results (2026-12-13)
 
 `npm test`, on Step 08's own Neon test branches (shared and enterprise): **108 of 108 passed**, in 33 minutes. After that, the vector index (0011) and one more test were added, and the migration, tool and search tests passed again (23 of 23). 13 of the 108 are the new `test/tenancy/search.test.ts`, with a shared-tier company, a dedicated-tier company and a company with no data:
 

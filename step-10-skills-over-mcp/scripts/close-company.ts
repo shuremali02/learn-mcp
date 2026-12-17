@@ -16,7 +16,7 @@ const DELETE_ORDER = [
   "public.policy_documents",
   "public.order_items", "public.orders", "public.products", "public.categories", "public.customers",
   "staging.order_lines_2nf", "staging.orders_2nf", "staging.products_2nf", "staging.sales_1nf", "staging.flat_sales",
-  "public.company_settings",
+  "public.company_settings", "public.company_playbooks",
 ];
 
 await main(async () => {

@@ -1,15 +1,17 @@
 // Step 10: Stockroom's sales server, one deployment for many companies, now
-// with screens: an orders table, a sales chart and an order form in the chat.
+// with skills: a sales-review playbook for everyone, and each company's own.
 //   - /mcp needs a valid OAuth access token issued for this server (step 4).
 //     Better Auth and its data stay in D1: sign-in data only.
 //   - Every request gets ONE tenant context (tenant.ts): company, user, role
 //     and tier, from the verified token and the databases, never from input.
 //   - The tenant router (router.ts) sends each company's queries to the shared
 //     Neon database or to its own. Tools call it and never see which.
-//   - Every query is fixed SQL in sales.ts, orders.ts, settings.ts or
-//     policies.ts. The model never writes SQL.
+//   - Every query is fixed SQL in sales.ts, orders.ts, settings.ts,
+//     playbook.ts or policies.ts. The model never writes SQL.
 //   - Screens (widgets.ts) are fixed HTML with no data in them. Three tools name
 //     one, and every tool still answers in text for apps that show no screens.
+//   - Skills (skills.ts) teach the model a job that takes several tools. The
+//     tools still make sense in an app that loads no skills.
 //   - Searches by meaning (policies.ts) return passages to cite, or abstain.
 // The server keeps no state in memory between requests.
 import { env } from "cloudflare:workers";
@@ -48,8 +50,10 @@ import {
   orderFormOptions,
   salesSummary,
 } from "./orders";
+import { MAX_RULES, MAX_RULE_CHARS, PlaybookInputError, PlaybookSchema, updatePlaybook } from "./playbook";
 import { withTenantDb } from "./router";
 import { SCREENS, registerScreens } from "./widgets";
+import { registerSkills } from "./skills";
 import { SettingsSchema, getSettings, updateSettings, type Settings } from "./settings";
 import { getProfile, listCompanyMembers, listMyCompanies, resolveTenant, type TenantContext, type TenantResult } from "./tenant";
 
@@ -156,6 +160,7 @@ function createServer(ctx: McpRequestContext): McpServer {
   const orgId = tenant.orgId;
   const server = new McpServer({ name: SERVER_NAME, version: "0.10.0" });
   registerScreens(server);
+  registerSkills(server, tenant);
 
   // ---------- Who am I: useful for checking which company you connected as ----------
 
@@ -306,6 +311,40 @@ function createServer(ctx: McpRequestContext): McpServer {
         return { content: [{ type: "text", text: `Saved. ${settingsText(settings)}` }], structuredContent: settings };
       } catch (error) {
         console.error("Settings error:", (error as Error).message);
+        return DB_UNAVAILABLE;
+      }
+    },
+  );
+
+  const ruleList = z.array(z.string().trim().min(1).max(MAX_RULE_CHARS)).max(MAX_RULES).optional();
+
+  server.registerTool(
+    "update_company_playbook",
+    {
+      title: "Change the company's playbook (admins only)",
+      description:
+        `Change the playbook of the user's company: its monthly sales target, product terms and sign-off steps. Everyone in the company gets it as the company-playbook skill. Give only the parts to change; the rest stay as they are. A list you give REPLACES the whole old list, so include the rules to keep. Each list holds up to ${MAX_RULES} short rules of up to ${MAX_RULE_CHARS} characters, one sentence each. The text is stored as plain data and changes nobody's rights. Only company admins may use this; anyone else gets a 'forbidden' error. Only save what the user gave you or approved, never rules you made up, and get a clear yes before replacing a list.`,
+      inputSchema: z.object({
+        monthlySalesTarget: z.number().min(0.01).max(999_999_999_999).nullable().optional().describe("Sales target per month, in the company's currency. null removes it."),
+        productTerms: ruleList.describe("All of the company's product terms, one rule per item, e.g. 'Cooking oil is sold by the carton only.' An empty list removes them."),
+        signOffSteps: ruleList.describe("All of the sign-off steps in order, one per item, e.g. 'Discounts over 10% need the sales manager.' An empty list removes them."),
+      }),
+      outputSchema: PlaybookSchema,
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async (change) => {
+      const refused = adminOnly(tenant, "change the company's playbook");
+      if (refused) return refused;
+      if (Object.values(change).every((v) => v === undefined)) {
+        return toolError("Nothing to change. Give at least one of monthlySalesTarget, productTerms or signOffSteps.");
+      }
+      try {
+        const saved = await updatePlaybook(tenant, change);
+        const text = `Saved. Monthly sales target: ${saved.monthlySalesTarget ?? "not set"}; ${saved.productTerms.length} product term(s); ${saved.signOffSteps.length} sign-off step(s). The company-playbook skill has new content now, so an app that already loaded it may ask the user to approve it again.`;
+        return { content: [{ type: "text", text }], structuredContent: saved };
+      } catch (error) {
+        if (error instanceof PlaybookInputError) return toolError(`${error.message} Nothing was saved.`);
+        console.error("Playbook error:", (error as Error).message);
         return DB_UNAVAILABLE;
       }
     },

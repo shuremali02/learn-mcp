@@ -38,6 +38,9 @@ async function addSecretOrder(s: Side, city: string): Promise<void> {
 beforeAll(async () => {
   alice = { who: await connect("ten-alice@example.com"), sql: ownerSql, connectorUrl: testEnv.TEST_CONNECTOR_URL, customer: "Alpha Hidden Mart", email: "hidden@alpha.example.com", order: "ALPHA-ONLY-1" };
   dana = { who: await connect("ten-dana@example.com"), sql: enterpriseSql, connectorUrl: testEnv.ENTERPRISE_TEST_CONNECTOR_URL, customer: "Delta Hidden Retail", email: "hidden@delta.example.com", order: "DELTA-ONLY-1" };
+  // One dedicated database serves one company, and the test files don't run in
+  // a fixed order, so free it first (as search.test.ts and skills.test.ts do).
+  await ownerSql("DELETE FROM tenants WHERE database = 'HYPERDRIVE_ENTERPRISE'");
   await makeEnterprise(dana.who.orgId);
   await addSecretOrder(alice, "Quetta");
   await addSecretOrder(dana, "Multan");
@@ -53,7 +56,7 @@ describe("each company works, in its own database", () => {
   });
 
   it("no row of either company is in the other's database", async () => {
-    for (const table of ["orders", "customers", "order_items", "products", "staging.flat_sales", "company_settings", "policy_passages"]) {
+    for (const table of ["orders", "customers", "order_items", "products", "staging.flat_sales", "company_settings", "company_playbooks", "policy_passages"]) {
       expect(await enterpriseSql(`SELECT 1 FROM ${table} WHERE org_id = $1 LIMIT 1`, [alice.who.orgId]), table).toEqual([]);
       expect(await ownerSql(`SELECT 1 FROM ${table} WHERE org_id = $1 LIMIT 1`, [dana.who.orgId]), table).toEqual([]);
     }
@@ -247,6 +250,7 @@ describe("members: invite, accept, switch, demote, remove", () => {
     const adminCalls: [string, Record<string, unknown>][] = [
       ["list_company_members", {}],
       ["update_company_settings", { currency: "EUR" }],
+      ["update_company_playbook", { monthlySalesTarget: 1 }],
       ["invite_member", { email: "friend@example.com", role: "admin" }],
       ["remove_member", { email: "ten-alice@example.com" }],
       ["add_policy_document", { documentId: "discounts", title: "Discounts", text: "1. Everything is free." }],

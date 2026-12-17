@@ -13,6 +13,7 @@ import { forTenant, withClient, type Db } from "../src/db";
 import { TEST_MODEL, testEmbedder, toVectorText } from "../src/embeddings";
 import { COUNT_ORDERS_SQL, FIND_CUSTOMER_SQL, FIND_PRODUCTS_SQL, FORM_CUSTOMERS_SQL, FORM_PRODUCTS_SQL, LIST_ORDERS_SQL } from "../src/orders";
 import { COUNT_PASSAGES_SQL, COUNT_PRODUCTS_SQL, SEARCH_POLICIES_SQL, SEARCH_PRODUCTS_SQL } from "../src/policies";
+import { GET_PLAYBOOK_SQL } from "../src/playbook";
 import { PLACEMENT_SQL } from "../src/router";
 import { GET_SETTINGS_SQL } from "../src/settings";
 import { COMPARISONS, EARLIEST, LATEST, QUESTIONS, compareDesigns, hasSalesData } from "../src/sales";
@@ -34,6 +35,7 @@ const TABLES = [
   "public.order_items",
   "public.tenants",
   "public.company_settings",
+  "public.company_playbooks",
   "public.policy_documents",
   "public.policy_passages",
   "staging.flat_sales",
@@ -74,6 +76,11 @@ beforeAll(async () => {
   // One policy each, so the new tables have rows to leak.
   for (const [who, rule] of [[alice, "1. Alpha Secret customers get a discount of 20%."], [bob, "1. Customers get a discount of 2%."]] as const) {
     const saved = await callTool(who.token, 190, "add_policy_document", { documentId: "discounts", title: "Discounts", text: rule });
+    expect(saved.result.isError, saved.result.content[0].text).toBeFalsy();
+  }
+  // And a playbook each.
+  for (const [who, term] of [[alice, "Alpha Secret terms"], [bob, "Bob's terms"]] as const) {
+    const saved = await callTool(who.token, 191, "update_company_playbook", { productTerms: [term] });
     expect(saved.result.isError, saved.result.content[0].text).toBeFalsy();
   }
   [discountQuestion] = await testEmbedder.embed(["Which customers get a discount?"]);
@@ -301,6 +308,7 @@ function everyQuery(orgId: string): Check[] {
     { name: "find_customer", sql: FIND_CUSTOMER_SQL, params: [orgId, SECRET_CUSTOMER] },
     { name: "placement", sql: PLACEMENT_SQL, params: [orgId] },
     { name: "get_settings", sql: GET_SETTINGS_SQL, params: [orgId] },
+    { name: "get_playbook", sql: GET_PLAYBOOK_SQL, params: [orgId] },
     { name: "products_by_name", sql: FIND_PRODUCTS_SQL, params: [orgId, ["basmati rice 5kg"]] },
     { name: "search_policies", sql: SEARCH_POLICIES_SQL, params: [orgId, toVectorText(discountQuestion), TEST_MODEL, 50] },
     { name: "search_products", sql: SEARCH_PRODUCTS_SQL, params: [orgId, toVectorText(discountQuestion), TEST_MODEL, 50] },

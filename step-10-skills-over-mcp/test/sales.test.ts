@@ -50,6 +50,7 @@ describe("the migrations", () => {
       "0009_company_settings.sql",
       "0010_search_by_meaning.sql",
       "0011_vector_index.sql",
+      "0012_company_playbooks.sql",
     ]);
   });
 
@@ -77,7 +78,7 @@ describe("the migrations", () => {
 });
 
 describe("the tools", () => {
-  it("are the expected ones, and exactly five of them write", async () => {
+  it("are the expected ones, and exactly six of them write", async () => {
     const reply = await rpc(alice.token, 1, "tools/list", {});
     const tools = reply.result.tools as { name: string; annotations: { readOnlyHint?: boolean; destructiveHint?: boolean } }[];
     expect(tools.map((t) => t.name).sort()).toEqual([
@@ -96,11 +97,12 @@ describe("the tools", () => {
       "open_order_form",
       "remove_member",
       "search_sales_policy",
+      "update_company_playbook",
       "update_company_settings",
       "who_am_i",
     ]);
     // Each tool that writes, and whether it can overwrite or take something away.
-    const writers: Record<string, boolean> = { add_policy_document: true, create_order: false, invite_member: false, remove_member: true, update_company_settings: true };
+    const writers: Record<string, boolean> = { add_policy_document: true, create_order: false, invite_member: false, remove_member: true, update_company_playbook: true, update_company_settings: true };
     for (const tool of tools) {
       expect(tool.annotations.readOnlyHint, tool.name).toBe(!(tool.name in writers));
       if (tool.name in writers) expect(tool.annotations.destructiveHint, tool.name).toBe(writers[tool.name]);

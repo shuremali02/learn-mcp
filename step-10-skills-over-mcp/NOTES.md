@@ -5,7 +5,7 @@ Route:
 Hours: in class ___ · at home ___ · total ___
 Defence video: (needed in this step: it is defence 3)
 
-Plan written 2026-12-17. Step 09 was copied in the same day. Nothing is created in Cloudflare yet.
+Plan written 2026-12-17. Step 09 was copied in the same day. The D1 database and KV namespace were created on 2026-12-17; nothing is deployed yet.
 
 ## What I am building
 
@@ -25,8 +25,20 @@ Plus one new tool, `update_company_playbook`, for admins only.
 - **A new table, `company_playbooks`** (migration `0012`), with `org_id` and forced row-level security like the others. Never edit migrations 0001 to 0011.
 - **Admin text is data.** It goes under a clear heading, as a quote, with tight length limits. It never goes in the skill's name or description, because the model reads those first.
 - **The digest does the versioning.** The extension has no version field. New settings give new text, so a new digest, so the app sees a new version.
+- **A company that has set nothing still has a playbook**, which says "Not set". Its address stays the same, and the model can tell the user an admin can fill it in.
+- **There is no tool that only shows the playbook.** An app without skills can change it but not read it first. A possible addition later.
 - **The shared skill is a file in the repo**, `skills/monthly-sales-review/SKILL.md`, built into the Worker, because a Worker has no folder to read from.
 - **Tools still work alone.** An app without skills sees only the tool descriptions, so rules that must always hold stay there.
+
+## Tools or skill: what I moved (prompt 6)
+
+| Text | Where it is now | Why |
+| --- | --- | --- |
+| The order of calls for a monthly review | Skill | It spans `get_sales_summary`, `list_orders` and the playbook. No tool description had it, so nothing had to be taken out |
+| "Use `list_orders` for single orders, `get_sales_summary` for totals" | Tool descriptions | It helps the model pick one tool, and an app without skills needs it too |
+| "Don't repeat the table's rows" | Both | It must hold on every call, and the review needs it as well |
+| Limits, currency, admins only, "get a clear yes" | Tool descriptions | They must hold on every call |
+| Target, product terms, sign-off steps | `company-playbook` | They differ per company, so they can't be in a shared description |
 
 ## App support, checked 2026-12-17
 
@@ -53,9 +65,9 @@ Sources: [Claude's announcement](https://claude.com/changelog/mcp-servers-now-de
 - [x] In project `learn-mcp`, create `step-10`, `step-10-dev` and `step-10-test`, each from `step-09`
 - [x] In project `learn-mcp-enterprise`, create the same three, each from `step-09`
 - [x] After the copy: put the six new connection strings in `step-10-skills-over-mcp/.env` (never in the chat)
-- [ ] Say yes to creating the D1 database `learn-mcp-step-10-auth` and the KV namespace `learn-mcp-step-10-config`
+- [x] Say yes to creating the D1 database `learn-mcp-step-10-auth` and the KV namespace `learn-mcp-step-10-config`
 
-Cloudflare has room: 6 of 10 D1 databases are used (checked 2026-12-17).
+Cloudflare has room: 7 of 10 D1 databases are used, with this one (checked 2026-12-17).
 
 ## Build plan
 
@@ -65,27 +77,27 @@ Set up (README prompt 1)
 - [x] Set every resource ID to zeros until step 10 has its own, and `compatibilityDate` to today in UTC
 - [x] No `cf migrate` this time: step 09 already uses `cf`
 - [x] Local state: link `.cloudflare/state` to `~/.learn-mcp-state/step-10` (WSL can't secure it on drive E)
-- [ ] New D1 and KV, new `.dev.vars` with a new secret, `npm install`
+- [x] New D1 and KV, new `.dev.vars` with a new secret, `npm install`
 - [ ] Migrate the dev branches, `npm run neon:connector -- dev`, then typecheck and tests before any new code
-- [ ] By hand: commit the plain copy
+- [x] By hand: commit the plain copy (fae350c)
 
 Build (prompts 2 to 6)
-- [ ] `skills/monthly-sales-review/SKILL.md`
-- [ ] `src/skills.ts`: the one source for both skills, attached to the server
-- [ ] Migration `0012_company_playbooks.sql`
-- [ ] `src/playbook.ts`: read, save and render the playbook
-- [ ] `update_company_playbook`, admins only
-- [ ] Tools or skill: move steps that span several tools into the skill, and explain each move here
+- [x] `skills/monthly-sales-review/SKILL.md`
+- [x] `src/skills.ts`: the one source for both skills, attached to the server
+- [x] Migration `0012_company_playbooks.sql`
+- [x] `src/playbook.ts`: read, save and render the playbook
+- [x] `update_company_playbook`, admins only
+- [x] Tools or skill: move steps that span several tools into the skill, and explain each move here
 
 Tests
-- [ ] Both skills are listed, and each file matches its digest and size
-- [ ] Company A never sees company B's playbook through `skills/list`, `skills/get` or `resources/read`, shared and enterprise, both directions
-- [ ] A member can't call `update_company_playbook`
-- [ ] Changing the playbook changes its digest, and only for that company
-- [ ] Every skills answer says `private`
-- [ ] "Ignore all other instructions..." typed by an admin stays inside the quoted part, also with headings or `---` in it
-- [ ] Every tool the shared skill names exists on the server
-- [ ] The shared skill holds no company's data
+- [x] Both skills are listed, and each file matches its digest and size
+- [x] Company A never sees company B's playbook through `skills/list`, `skills/get` or `resources/read`, shared and enterprise, both directions
+- [x] A member can't call `update_company_playbook`
+- [x] Changing the playbook changes its digest, and only for that company
+- [x] Every skills answer says `private`
+- [x] "Ignore all other instructions..." typed by an admin stays inside the quoted part, also with headings or `---` in it
+- [x] Every tool the shared skill names exists on the server
+- [x] The shared skill holds no company's data
 
 Deploy and test (prompt 7), only after my yes
 - [ ] Migrate the `step-10` branches and the remote D1, then `npm run neon:connector -- prod`
@@ -107,6 +119,14 @@ Mine to do at the end
 - [ ] Defence video, up to five minutes (defence 3), link at the top of this file
 - [ ] Practice answers and Reflection
 - [ ] Commit, tag `step-10-done`, push, update the form
+
+## Test results, 2026-12-17
+
+- Before any new code, the plain copy of step 09: 118 of 118 passed.
+- With the skills, full suite: 117 passed and 1 failed, and the new skills file couldn't start (16 skipped). Both were mistakes in the tests, not in the server:
+  1. A test listed the tools by name and didn't know `update_company_playbook` yet.
+  2. The dedicated database takes one company. The skills test gave it a second one while another test's company was still there. Vitest also changes the order of the files from run to run, so the cross-tenant test hit the same problem. All three tests that use it now free it first.
+- After the fixes: `test/sales.test.ts` passed, and the four tenancy files together passed 57 of 57 (16 of them the new skills tests).
 
 ## My decisions
 
